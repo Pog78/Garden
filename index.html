@@ -1,0 +1,1066 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pocket Garden - Seasons</title>
+    
+    <!-- Import Google Fonts: Nunito & Poppins -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700&family=Poppins:wght@400;600;700&display=swap" rel="stylesheet">
+    
+    <style>
+        :root {
+            --panel-bg: #ffffff;
+            --text-color: #333333;
+            --soil-empty: #8c6239;
+            --soil-base: #dcd7d0;
+            --accent-green: #388e3c;
+            --accent-gold: #fbc02d;
+            --border-color: #e0e0e0;
+        }
+
+        body {
+            font-family: 'Poppins', sans-serif;
+            background-color: #f5f5f5;
+            color: var(--text-color);
+            margin: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            transition: background-color 2s ease-in-out;
+        }
+
+        h1, h2, button, .season-banner, .stats-bar, .tab-btn {
+            font-family: 'Poppins', sans-serif;
+        }
+
+        body.bg-spring { background-color: #e8f5e9; } 
+        body.bg-summer { background-color: #fff9c4; } 
+        body.bg-fall { background-color: #ffe0b2; }   
+        body.bg-winter { background-color: #e3f2fd; } 
+
+        .modal-overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(255, 255, 255, 0.1); backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px); display: flex;
+            justify-content: center; align-items: center; z-index: 2000;
+            transition: opacity 0.4s ease;
+        }
+
+        .modal-content {
+            background: rgba(255, 255, 255, 0.75); border: 1px solid rgba(255, 255, 255, 0.4);
+            border-radius: 20px; padding: 40px; text-align: center;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1); width: 90%; max-width: 400px;
+        }
+
+        .modal-content h2 { color: #2c3e50; margin-top: 0; margin-bottom: 8px; font-size: 1.8rem; }
+        .modal-content p { margin-bottom: 24px; color: #2c3e50; font-weight: 600; }
+        
+        .modal-content input {
+            width: 100%; padding: 12px 16px; margin-bottom: 24px;
+            border: 1px solid var(--border-color); border-radius: 10px;
+            font-family: 'Poppins', sans-serif; font-size: 1rem; box-sizing: border-box;
+            background: rgba(255, 255, 255, 0.9); transition: border-color 0.2s; color: #2c3e50;
+        }
+
+        .modal-content input:focus { outline: none; border-color: #5A86AD; box-shadow: 0 0 0 3px rgba(90, 134, 173, 0.2); }
+        
+        .modal-btn {
+            background: #5A86AD; color: white; border: none; padding: 12px 24px;
+            border-radius: 10px; cursor: pointer; font-size: 1.1rem;
+            font-weight: 600; transition: all 0.2s; width: 100%;
+        }
+        .modal-btn:hover { background: #2c3e50; transform: translateY(-2px); }
+
+        .game-container {
+            background-color: var(--panel-bg); padding: 20px; border-radius: 16px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.08); width: 720px; min-height: 520px;
+            text-align: center; border: 1px solid var(--border-color);
+            position: relative; display: flex; flex-direction: column;
+        }
+
+        h1 { font-size: 1.4rem; margin-top: 0; margin-bottom: 10px; color: var(--accent-green); }
+
+        .header-bar { display: flex; gap: 12px; margin-bottom: 16px; }
+        .season-banner { flex: 1; background: #f8f9fa; border-radius: 8px; padding: 8px 12px; font-weight: bold; font-size: 0.9rem; display: flex; justify-content: space-between; align-items: center; border: 1px solid var(--border-color); }
+        .stats-bar { flex: 1; display: flex; justify-content: space-around; align-items: center; background: #fafafa; padding: 8px 12px; border-radius: 8px; font-size: 0.9rem; font-weight: bold; border: 1px solid var(--border-color); }
+
+        .game-content { display: flex; gap: 20px; flex: 1; }
+        .garden-area { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; }
+        
+        .action-btn {
+            background: var(--accent-green); color: white; border: 1px solid var(--accent-green);
+            padding: 8px 16px; border-radius: 6px; cursor: pointer; font-size: 0.85rem;
+            font-weight: 600; margin-bottom: 12px; transition: all 0.2s; width: 100%; max-width: 360px;
+        }
+        .action-btn:hover { background: #2e7d32; }
+
+        .side-panel { width: 320px; display: flex; flex-direction: column; border-left: 2px dashed #e0e0e0; padding-left: 16px; }
+
+        .tabs { display: flex; gap: 5px; margin-bottom: 12px; }
+        .tab-btn { flex: 1; background: #f0f0f0; border: 1px solid var(--border-color); padding: 8px; border-radius: 6px; cursor: pointer; font-size: 0.85rem; font-weight: 600; }
+        .tab-btn.active { background: var(--accent-green); color: white; border-color: var(--accent-green); }
+
+        .tab-content { display: none; flex: 1; }
+        .tab-content.active { display: flex; flex-direction: column; }
+
+        .grid { display: grid; gap: 8px; width: 100%; max-width: 360px; }
+        .plot {
+            background-color: var(--soil-empty); aspect-ratio: 1; border-radius: 6px; cursor: pointer;
+            display: flex; flex-direction: column; justify-content: center; align-items: center;
+            position: relative; overflow: hidden; border: 2px solid transparent; transition: border-color 0.2s, background-color 0.3s;
+        }
+        .plot:hover { border-color: var(--accent-green); }
+
+        .progress-bar {
+            position: absolute; bottom: 0; left: 0; width: 100%;
+            background-color: rgba(56, 142, 60, 0.3); height: 0%; transition: height 0.1s linear;
+        }
+        .plot-content { z-index: 2; font-size: 2rem; pointer-events: none; }
+
+        .seed-selector { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; max-height: 400px; overflow-y: auto; padding-right: 4px; align-content: start; }
+        .seed-btn, .shop-btn { background: #f0f0f0; border: 1px solid var(--border-color); color: #333; padding: 8px; border-radius: 6px; cursor: pointer; font-size: 0.8rem; transition: all 0.2s; position: relative; font-family: 'Poppins', sans-serif; }
+        .seed-btn.active { background: var(--accent-green); color: white; font-weight: bold; border-color: var(--accent-green); }
+        .seed-btn:hover:not(.active), .shop-btn:hover { background: #e4e4e4; }
+
+        .season-badge {
+            position: absolute; top: -6px; right: -6px; font-size: 0.8rem; background: white; border-radius: 50%;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.2); width: 20px; height: 20px; display: flex; align-items: center; justify-content: center;
+        }
+
+        .shop-list { display: flex; flex-direction: column; gap: 8px; max-height: 380px; overflow-y: auto; text-align: left; padding-right: 4px; }
+        .shop-item { display: flex; justify-content: space-between; align-items: center; background: #fafafa; padding: 10px; border-radius: 6px; border: 1px solid var(--border-color); font-size: 0.85rem; }
+        .shop-item button { background: var(--accent-gold); border: none; padding: 6px 10px; border-radius: 4px; cursor: pointer; font-weight: bold; font-size: 0.8rem; transition: background 0.2s; font-family: 'Poppins', sans-serif; }
+        .shop-item button:disabled { background: #cccccc; cursor: not-allowed; color: #666666; }
+
+        .achievement-item { display: flex; align-items: center; gap: 12px; background: #fafafa; padding: 10px; border-radius: 6px; border: 1px solid var(--border-color); font-size: 0.85rem; opacity: 0.6; transition: all 0.3s; }
+        .achievement-item.unlocked { opacity: 1; background: #e8f5e9; border-color: #81c784; color: #1b5e20; }
+        .achievement-icon { font-size: 1.8rem; width: 40px; text-align: center; }
+        .achievement-details { display: flex; flex-direction: column; }
+        .achievement-details strong { font-size: 0.95rem; margin-bottom: 2px; font-weight: bold; }
+        .achievement-details span { font-size: 0.75rem; opacity: 0.8; }
+
+        .wipe-btn {
+            background: #d32f2f;
+            color: white;
+            border: none;
+            padding: 8px 12px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.85rem;
+            font-weight: 600;
+            margin-top: 10px;
+            transition: background 0.2s;
+            width: 100%;
+        }
+        .wipe-btn:hover { background: #b71c1c; }
+
+        .game-tooltip {
+            position: absolute; background: #222; color: #fff; padding: 10px 14px; border-radius: 8px; font-size: 0.8rem;
+            pointer-events: none; opacity: 0; transition: opacity 0.15s ease-in-out; z-index: 100; white-space: nowrap; box-shadow: 0 4px 8px rgba(0,0,0,0.2); text-align: left; line-height: 1.4;
+        }
+        .game-tooltip.visible { opacity: 1; }
+        
+        .buffer-warning { font-size: 0.75rem; color: #d32f2f; margin-top: auto; text-align: center; padding-top: 10px; font-weight: bold; }
+
+        /* Updated Toast Notifications */
+        .toast-container {
+            position: fixed; bottom: 30px; left: 50%; transform: translateX(-50%);
+            display: flex; flex-direction: column; gap: 10px; align-items: center;
+            z-index: 1000; pointer-events: none;
+        }
+        .toast {
+            background: #333; color: #fff; padding: 12px 24px; border-radius: 8px; font-size: 0.9rem;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+            opacity: 0; transform: translateY(20px); transition: all 0.3s ease;
+            display: flex; align-items: center; gap: 12px;
+        }
+        .toast.show { opacity: 1; transform: translateY(0); }
+
+        /* Debug Tools UI */
+        .debug-tools {
+            position: fixed;
+            top: 15px;
+            right: 15px;
+            background: rgba(0, 0, 0, 0.8);
+            padding: 10px;
+            border-radius: 8px;
+            z-index: 1000;
+            display: flex;
+            gap: 8px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+        }
+        
+        .debug-btn {
+            background: #5A86AD;
+            color: white;
+            border: none;
+            padding: 6px 12px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-family: 'Poppins', sans-serif;
+            font-size: 0.8rem;
+            font-weight: 600;
+            transition: background 0.2s;
+        }
+        .debug-btn:hover { background: #2c3e50; }
+
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: #f1f1f1; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb { background: #c1c1c1; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #a8a8a8; }
+    </style>
+</head>
+<body>
+
+    <!-- Debug Tools -->
+    <div class="debug-tools" id="debug-tools" style="display: none;">
+        <button class="debug-btn" onclick="debugGrowAll()" style="background: #388e3c;">🌱 Instant Grow</button>
+        <button class="debug-btn" onclick="debugSkipSeason()" style="background: #1976d2;">⏩ Skip Season</button>
+    </div>
+
+    <div id="startup-modal" class="modal-overlay">
+        <div class="modal-content">
+            <h2>Welcome!</h2>
+            <p>Enter Your name</p>
+            <input type="text" id="player-name-input" placeholder="e.g. Kevin" autofocus>
+            <button class="modal-btn" onclick="startGame()">Start Gardening</button>
+        </div>
+    </div>
+
+    <div class="game-container">
+        <h1 id="main-title">🌱 Pocket Garden</h1>
+        
+        <div class="header-bar">
+            <div class="season-banner" id="season-banner">
+                <span id="current-season-display">🌸 Spring</span>
+                <span id="season-timer">⏱️ 00:00</span>
+            </div>
+
+            <div class="stats-bar">
+                <div>💰 Coins: <span id="coin-count">60</span></div>
+                <div>📦 Harvested: <span id="harvest-count">0</span></div>
+            </div>
+        </div>
+
+        <div class="game-content">
+            <div class="garden-area">
+                <button class="action-btn" onclick="harvestAll()">🚜 Harvest All</button>
+                <div class="grid" id="garden-grid"></div>
+            </div>
+
+            <div class="side-panel">
+                <div class="tabs">
+                    <button class="tab-btn active" onclick="switchTab('seeds')">Seeds</button>
+                    <button class="tab-btn" onclick="switchTab('shop')">Shop</button>
+                    <button class="tab-btn" onclick="switchTab('achievements')">🏆</button>
+                </div>
+
+                <div id="tab-seeds" class="tab-content active">
+                    <div class="seed-selector" id="seed-selector"></div>
+                </div>
+
+                <div id="tab-shop" class="tab-content">
+                    <div class="shop-list" id="shop-list"></div>
+                    <div class="buffer-warning" id="buffer-warning" style="display: none;">A 10c buffer is required for shop purchases!</div>
+                </div>
+
+                <div id="tab-achievements" class="tab-content">
+                    <div class="shop-list" id="achievements-list"></div>
+                    <button class="wipe-btn" onclick="wipeSave()">🗑️ Wipe Save</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="game-tooltip" class="game-tooltip"></div>
+    <div id="toast-container" class="toast-container"></div>
+
+    <script>
+        const SAVE_KEY = 'pocket_garden_save_v1';
+        let isWiping = false;
+        let playerName = '';
+
+        function applyPlayerName(name) {
+            playerName = name;
+            document.getElementById('main-title').innerText = `🌱 ${playerName}'s Garden`;
+            document.title = `${playerName}'s Garden - Seasons`;
+
+            if (playerName.toLowerCase() === 'pog78') {
+                document.getElementById('debug-tools').style.display = 'flex';
+            }
+        }
+
+        function startGame() {
+            const nameInput = document.getElementById('player-name-input').value.trim();
+            applyPlayerName(nameInput !== '' ? nameInput : '');
+
+            const modal = document.getElementById('startup-modal');
+            modal.style.opacity = '0';
+            setTimeout(() => { modal.style.display = 'none'; }, 400);
+
+            saveGame();
+        }
+
+        document.getElementById('player-name-input').addEventListener('keypress', function (e) {
+            if (e.key === 'Enter') startGame();
+        });
+
+        // --- Debug Functions ---
+        window.debugGrowAll = function() {
+            const now = getSimulatedTime();
+            state.plots.forEach((p) => {
+                if (p && p.crop) {
+                    p.plantedAt = now - 10000; 
+                }
+            });
+            updateGame();
+            saveGame();
+        };
+
+        window.debugSkipSeason = function() {
+            const nowSeconds = getSimulatedTime();
+            const secondsToNextSeason = 1200 - (nowSeconds % 1200);
+            baseTimeOffset += secondsToNextSeason;
+            updateGame();
+            saveGame();
+        };
+        // -----------------------
+
+        const MIN_COIN_BUFFER = 10;
+        const SEASON_ICONS = ['🌸', '☀️', '🍁', '❄️', '❓'];
+        const SEASON_NAMES = ['Spring', 'Summer', 'Fall', 'Winter', 'Secret'];
+        const SEASON_CLASSES = ['bg-spring', 'bg-summer', 'bg-fall', 'bg-winter', ''];
+
+        let baseTimeOffset = 0;
+        
+        function initSeasonTime() {
+            const initTime = Math.floor(Date.now() / 1000);
+            const currentRealSeason = Math.floor(initTime / 1200) % 4;
+            const secondsIntoCycle = initTime % 1200;
+            baseTimeOffset = -(currentRealSeason * 1200) - secondsIntoCycle;
+        }
+        initSeasonTime();
+
+        function getSimulatedTime() { 
+            return Math.floor(Date.now() / 1000) + baseTimeOffset; 
+        }
+
+        const crops = {
+            carrot: { name: 'Carrot', emoji: '🥕', season: 0, tier: 1, cost: 10, growTime: 40, reward: 11, unlocked: true, unlockCost: 0 },
+            radish: { name: 'Radish', emoji: '🫜', season: 0, tier: 2, cost: 25, growTime: 90, reward: 29, unlocked: false, unlockCost: 100 },
+            lettuce: { name: 'Lettuce', emoji: '🥬', season: 0, tier: 3, cost: 50, growTime: 180, reward: 58, unlocked: false, unlockCost: 250 },
+            tulip: { name: 'Tulip', emoji: '🌷', season: 0, tier: 4, cost: 90, growTime: 300, reward: 115, unlocked: false, unlockCost: 500 },
+            cabbage: { name: 'Cabbage', emoji: '🥗', season: 0, tier: 5, cost: 150, growTime: 600, reward: 195, unlocked: false, unlockCost: 1000 },
+            saguaro: { name: 'Saguaro', emoji: '🌵', season: 0, tier: 6, cost: 300, growTime: 720, reward: 300, unlocked: false, unlockCost: 10000, special: true, description: "Mature Saguaros increase their base reward by 1 per 10 seconds" },
+            
+            sunflower: { name: 'Sunflower', emoji: '🌻', season: 1, tier: 1, cost: 10, growTime: 40, reward: 11, unlocked: false, unlockCost: 20 },
+            corn: { name: 'Corn', emoji: '🌽', season: 1, tier: 2, cost: 25, growTime: 90, reward: 29, unlocked: false, unlockCost: 100 },
+            grape: { name: 'Grape', emoji: '🍇', season: 1, tier: 3, cost: 50, growTime: 180, reward: 58, unlocked: false, unlockCost: 250 },
+            pepper: { name: 'Pepper', emoji: '🌶️', season: 1, tier: 4, cost: 90, growTime: 300, reward: 115, unlocked: false, unlockCost: 500 },
+            watermelon: { name: 'Melon', emoji: '🍉', season: 1, tier: 5, cost: 150, growTime: 600, reward: 195, unlocked: false, unlockCost: 1000 },
+            palm: { name: 'Palm', emoji: '🌴', season: 1, tier: 6, cost: 300, growTime: 720, reward: 350, unlocked: false, unlockCost: 25000, special: true, description: "Mature Palms increase the yield of adjacent plants by 50%" },
+
+            wheat: { name: 'Wheat', emoji: '🌾', season: 2, tier: 1, cost: 10, growTime: 40, reward: 11, unlocked: false, unlockCost: 20 },
+            sweetpotato: { name: 'Sweet Potato', emoji: '🍠', season: 2, tier: 2, cost: 25, growTime: 90, reward: 29, unlocked: false, unlockCost: 100 },
+            tomato: { name: 'Tomato', emoji: '🍅', season: 2, tier: 3, cost: 50, growTime: 180, reward: 58, unlocked: false, unlockCost: 250 },
+            onion: { name: 'Onion', emoji: '🧅', season: 2, tier: 4, cost: 90, growTime: 300, reward: 115, unlocked: false, unlockCost: 500 },
+            pumpkin: { name: 'Pumpkin', emoji: '🎃', season: 2, tier: 5, cost: 150, growTime: 600, reward: 195, unlocked: false, unlockCost: 1000 },
+            fungus: { name: 'Fungus', emoji: '🍄', season: 2, tier: 6, cost: 300, growTime: 720, reward: 350, unlocked: false, unlockCost: 50000, special: true, description: "Mature Fungi increase the growing speed of adjacent plants by 50%" },
+
+            potato: { name: 'Potato', emoji: '🥔', season: 3, tier: 1, cost: 10, growTime: 40, reward: 11, unlocked: false, unlockCost: 20 },
+            blueberry: { name: 'Blueberry', emoji: '🫐', season: 3, tier: 2, cost: 25, growTime: 90, reward: 29, unlocked: false, unlockCost: 100 },
+            broccoli: { name: 'Broccoli', emoji: '🥦', season: 3, tier: 3, cost: 50, growTime: 180, reward: 58, unlocked: false, unlockCost: 250 },
+            mint: { name: 'Mint', emoji: '🍃', season: 3, tier: 4, cost: 90, growTime: 300, reward: 115, unlocked: false, unlockCost: 500 },
+            strawberry: { name: 'Strawberry', emoji: '🍓', season: 3, tier: 5, cost: 150, growTime: 600, reward: 195, unlocked: false, unlockCost: 1000 },
+            clover: { name: 'Clover', emoji: '🍀', season: 3, tier: 6, cost: 300, growTime: 720, reward: 0, unlocked: false, unlockCost: 100000, special: true, description: "Yields a random base reward between 200c and 500c" },
+
+            pogfruit: { name: 'Pogfruit', emoji: '🪻', season: 4, tier: 7, cost: 1, growTime: 10, reward: 2, unlocked: false, unlockCost: 1, special: true }
+        };
+
+        const upgrades = {
+            grid4: { name: 'Expand to 4x4 Grid', cost: 1500, purchased: false, type: 'grid', size: 4 },
+            grid5: { name: 'Expand to 5x5 Grid', cost: 5000, purchased: false, type: 'grid', size: 5 }
+        };
+
+        const achievementsList = [
+            { id: 'plant_first', name: 'Seedling', description: 'Plant your first seed', icon: '🪴' },
+            { id: 'buy_first', name: 'Going Shopping', description: 'Buy your first shop item', icon: '🛍️' },
+            { id: 'buy_tier5', name: 'Spending Green', description: 'Buy a tier 5 crop', icon: '💎' },
+            { id: 'unlock_special1', name: 'Special Delivery', description: 'Unlock a special seed', icon: '📦' },
+            { id: 'unlock_special4', name: 'Master Botanist', description: 'Unlock all 4 special seeds', icon: '🌲' },
+            { id: 'harvest_full', name: 'Bountiful Harvest', description: 'Harvest a full garden all at once', icon: '🧺' },
+            { id: 'start_summer', name: 'Dog Days', description: 'Start the summer season', icon: '☀️' },
+            { id: 'start_fall', name: 'Spooky Season', description: 'Start the fall season', icon: '🍁' },
+            { id: 'start_winter', name: 'Did you Buy a Season Pass?', description: 'Start the winter season', icon: '❄️' },
+            { id: 'harvest_all_spring', name: 'Spring Botanist', description: 'Harvest every spring crop', icon: '🌸' },
+            { id: 'harvest_all_summer', name: 'Summer Botanist', description: 'Harvest every summer crop', icon: '🏖️' },
+            { id: 'harvest_all_fall', name: 'Fall Botanist', description: 'Harvest every fall crop', icon: '🎃' },
+            { id: 'harvest_all_winter', name: 'Winter Botanist', description: 'Harvest every winter crop', icon: '⛄' },
+            { id: 'upgrade_4x4', name: 'Room to Grow', description: 'Upgrade your garden to 4x4', icon: '📐' },
+            { id: 'upgrade_5x5', name: 'Architect', description: 'Upgrade your garden to 5x5', icon: '🏰' },
+            { id: 'all_seeds', name: 'Green Thumb', description: 'Have every seed unlocked (all 25)', icon: '👍' },
+            { id: 'fill_5x5', name: 'Full House', description: 'Fill a 5x5 garden', icon: '🏘️' },
+            { id: 'fill_5x5_strawberry', name: 'Strawberry Fields', description: 'Harvest a full 5x5 garden of strawberries all at once', icon: '🍓' },
+            { id: 'fill_5x5_wheat', name: 'Amber Waves', description: 'Harvest a full 5x5 garden of wheat all at once', icon: '🌾' },
+            { id: 'harvest_first', name: 'First Fruits', description: 'Harvest your first crop', icon: '🚜' },
+            { id: 'harvest_50', name: 'Intern Farmer', description: 'Harvest 50 plants', icon: '🌾' },
+            { id: 'harvest_100', name: 'Career Farmer', description: 'Harvest 100 plants', icon: '🏅' },
+            { id: 'harvest_200', name: 'Veteran Farmer', description: 'Harvest 200 plants', icon: '🫡' },
+            { id: 'harvest_300', name: 'Master Farmer', description: 'Harvest 300 plants', icon: '🏵️' },
+            { id: 'harvest_400', name: 'Legendary Farmer', description: 'Harvest 400 plants', icon: '🥇' },
+            { id: 'harvest_500', name: 'Grandmaster Farmer', description: 'Harvest 500 plants', icon: '👑' },
+            { id: 'harvest_opposite_season', name: 'Opposite Day', description: 'Harvest a crop in the opposite season', icon: '🌪️' },
+            { id: 'harvest_out_season', name: 'Rookie Mistake', description: 'Harvest a crop out of season', icon: '⚠️' },
+            { id: 'harvest_all_types', name: 'Botanical', description: 'Harvest a full 5x5 garden containing all 25 unique plants at once', icon: '🌍' },
+            { id: 'clover_lucky', name: 'High Roller', description: 'Receive at least 750 coins from a single clover harvest', icon: '🍀' },
+            { id: 'plant_secret', name: 'A Game by Pog', description: 'Plant the secret seed', icon: '🤫' },
+            { id: 'all_achievements', name: 'All Done', description: 'Collect all other achievements', icon: '✅' }
+        ];
+
+        let state = {
+            coins: 60, harvests: 0, gridSize: 3, selectedSeed: 'carrot',
+            unlockedCrops: ['carrot'], purchasedUpgrades: [],
+            plots: Array(25).fill(null).map(() => ({ crop: null, plantedAt: 0, duration: 0, seasonPlanted: 0, cyclePlanted: 0 })),
+            achievements: [],
+            harvestedTypes: {}
+        };
+
+        // --- Local Storage Save / Load / Wipe ---
+        function saveGame() {
+            if (isWiping) return;
+            const saveData = {
+                playerName: playerName,
+                simulatedTime: getSimulatedTime(),
+                state: state
+            };
+            try {
+                localStorage.setItem(SAVE_KEY, JSON.stringify(saveData));
+            } catch (e) {
+                console.error('Failed to save game:', e);
+            }
+        }
+
+        function loadGame() {
+            const raw = localStorage.getItem(SAVE_KEY);
+            if (!raw) return false;
+            try {
+                const saveData = JSON.parse(raw);
+                if (saveData.state) {
+                    state = Object.assign(state, saveData.state);
+
+                    // Restore unlocked crops
+                    if (Array.isArray(state.unlockedCrops)) {
+                        state.unlockedCrops.forEach(key => {
+                            if (crops[key]) crops[key].unlocked = true;
+                        });
+                    }
+
+                    // Restore purchased upgrades
+                    if (Array.isArray(state.purchasedUpgrades)) {
+                        state.purchasedUpgrades.forEach(key => {
+                            if (upgrades[key]) upgrades[key].purchased = true;
+                        });
+                    }
+                }
+
+                // Resume simulated time from the exact second the game was closed
+                if (typeof saveData.simulatedTime === 'number') {
+                    baseTimeOffset = saveData.simulatedTime - Math.floor(Date.now() / 1000);
+                }
+
+                // Restore player name and skip startup modal
+                if (typeof saveData.playerName === 'string') {
+                    applyPlayerName(saveData.playerName);
+                    document.getElementById('startup-modal').style.display = 'none';
+                }
+
+                return true;
+            } catch (e) {
+                console.error('Failed to load save:', e);
+                return false;
+            }
+        }
+
+        window.wipeSave = function() {
+            if (confirm('Are you sure you want to wipe your save? All progress will be lost!')) {
+                isWiping = true;
+                localStorage.removeItem(SAVE_KEY);
+                location.reload();
+            }
+        };
+
+        window.addEventListener('beforeunload', saveGame);
+        // ----------------------------------------
+
+        const gridEl = document.getElementById('garden-grid');
+        const selectorEl = document.getElementById('seed-selector');
+        const shopListEl = document.getElementById('shop-list');
+        const coinEl = document.getElementById('coin-count');
+        const harvestEl = document.getElementById('harvest-count');
+        const tooltipEl = document.getElementById('game-tooltip');
+        
+        let lastSeasonRendered = -1;
+        let currentHoveredPlot = -1;
+
+        function getCurrentSeasonData() {
+            const nowSeconds = getSimulatedTime();
+            const cycle = Math.floor(nowSeconds / 1200);
+            const currentSeason = cycle % 4;
+            const secondsLeft = 1200 - (nowSeconds % 1200);
+            return { season: currentSeason, name: SEASON_NAMES[currentSeason], icon: SEASON_ICONS[currentSeason], secondsLeft: secondsLeft, cycle: cycle };
+        }
+
+        function getSeasonDiff(s1, s2) {
+            if (s2 === 4) return 1; 
+            let diff = Math.abs(s1 - s2);
+            if (diff === 3) diff = 1; 
+            return diff;
+        }
+
+        function formatTime(sec) {
+            const m = Math.floor(sec / 60).toString().padStart(2, '0');
+            const s = (sec % 60).toString().padStart(2, '0');
+            return `${m}:${s}`;
+        }
+
+        function getAdjacentPlots(index, size) {
+            const adj = [];
+            const row = Math.floor(index / size);
+            const col = index % size;
+            if (row > 0) adj.push(index - size);
+            if (row < size - 1) adj.push(index + size);
+            if (col > 0) adj.push(index - 1);
+            if (col < size - 1) adj.push(index + 1);
+            return adj;
+        }
+
+        function getEffectiveDuration(plotData, index) {
+            if (!plotData || !plotData.crop) return 0;
+            let baseDuration = plotData.duration;
+            const now = getSimulatedTime();
+            let fungusMultiplier = 1;
+            const adj = getAdjacentPlots(index, state.gridSize);
+            for (let i of adj) {
+                const adjPlot = state.plots[i];
+                if (adjPlot && adjPlot.crop === 'fungus') {
+                    const elapsed = now - adjPlot.plantedAt;
+                    if (elapsed >= adjPlot.duration) fungusMultiplier += 0.5;
+                }
+            }
+            return baseDuration / fungusMultiplier;
+        }
+
+        function unlockAchievement(id) {
+            if (!state.achievements.includes(id)) {
+                state.achievements.push(id);
+                const achievement = achievementsList.find(a => a.id === id);
+                
+                const container = document.getElementById('toast-container');
+                const toast = document.createElement('div');
+                toast.className = 'toast';
+                toast.innerHTML = `<span style="font-size: 2rem;">${achievement.icon}</span> <span><strong style="color: #81c784;">Achievement Unlocked: ${achievement.name}!</strong><br><small>${achievement.description}</small></span>`;
+                
+                container.appendChild(toast);
+                
+                void toast.offsetWidth;
+                toast.classList.add('show');
+                
+                setTimeout(() => {
+                    toast.classList.remove('show');
+                    setTimeout(() => toast.remove(), 300);
+                }, 4000);
+
+                if (document.getElementById('tab-achievements').classList.contains('active')) renderAchievements();
+                saveGame();
+            }
+        }
+
+        function checkAchievements() {
+            const seasonData = getCurrentSeasonData();
+            if (seasonData.season === 1) unlockAchievement('start_summer');
+            if (seasonData.season === 2) unlockAchievement('start_fall');
+            if (seasonData.season === 3) unlockAchievement('start_winter');
+            
+            const activePlotsCount = state.plots.slice(0, state.gridSize * state.gridSize).filter(p => p && p.crop).length;
+            if (activePlotsCount > 0) unlockAchievement('plant_first');
+            if (state.gridSize >= 4) unlockAchievement('upgrade_4x4');
+            
+            if (state.gridSize === 5) {
+                unlockAchievement('upgrade_5x5');
+                if (activePlotsCount === 25) {
+                    unlockAchievement('fill_5x5');
+                }
+            }
+            
+            if (state.unlockedCrops.length === 25) unlockAchievement('all_seeds');
+
+            let specialUnlocked = 0;
+            if (crops.saguaro.unlocked) specialUnlocked++;
+            if (crops.palm.unlocked) specialUnlocked++;
+            if (crops.fungus.unlocked) specialUnlocked++;
+            if (crops.clover.unlocked) specialUnlocked++;
+            if (specialUnlocked >= 1) unlockAchievement('unlock_special1');
+            if (specialUnlocked === 4) unlockAchievement('unlock_special4');
+
+            if (state.achievements.length === achievementsList.length - 1 && !state.achievements.includes('all_achievements')) {
+                unlockAchievement('all_achievements');
+            }
+        }
+
+        function onHarvest(cropKey, seasonHarvested, isFullGridHarvest, finalReward) {
+            unlockAchievement('harvest_first');
+            if (state.harvests >= 50) unlockAchievement('harvest_50');
+            if (state.harvests >= 100) unlockAchievement('harvest_100');
+            if (state.harvests >= 200) unlockAchievement('harvest_200');
+            if (state.harvests >= 300) unlockAchievement('harvest_300');
+            if (state.harvests >= 400) unlockAchievement('harvest_400');
+            if (state.harvests >= 500) unlockAchievement('harvest_500');
+            if (isFullGridHarvest) unlockAchievement('harvest_full');
+            if (cropKey === 'clover' && finalReward >= 750) unlockAchievement('clover_lucky');
+
+            state.harvestedTypes[cropKey] = true;
+            const cropInfo = crops[cropKey];
+
+            const diff = getSeasonDiff(seasonHarvested, cropInfo.season);
+            if (diff === 2) unlockAchievement('harvest_opposite_season');
+            if (diff !== 0 && cropInfo.season !== 4) unlockAchievement('harvest_out_season');
+
+            const hasAllOfSeason = (seasonIdx) => Object.entries(crops)
+                .filter(([_, c]) => c.season === seasonIdx)
+                .every(([k, _]) => state.harvestedTypes[k]);
+
+            if (hasAllOfSeason(0)) unlockAchievement('harvest_all_spring');
+            if (hasAllOfSeason(1)) unlockAchievement('harvest_all_summer');
+            if (hasAllOfSeason(2)) unlockAchievement('harvest_all_fall');
+            if (hasAllOfSeason(3)) unlockAchievement('harvest_all_winter');
+        }
+
+        function switchTab(tab) {
+            document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+            document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+            if (tab === 'seeds') {
+                document.querySelectorAll('.tab-btn')[0].classList.add('active');
+                document.getElementById('tab-seeds').classList.add('active');
+            } else if (tab === 'shop') {
+                document.querySelectorAll('.tab-btn')[1].classList.add('active');
+                document.getElementById('tab-shop').classList.add('active');
+                renderShop();
+            } else {
+                document.querySelectorAll('.tab-btn')[2].classList.add('active');
+                document.getElementById('tab-achievements').classList.add('active');
+                renderAchievements();
+            }
+        }
+
+        function renderGrid() {
+            gridEl.style.gridTemplateColumns = `repeat(${state.gridSize}, 1fr)`;
+            gridEl.innerHTML = '';
+            for (let i = 0; i < state.gridSize * state.gridSize; i++) {
+                const plot = document.createElement('div');
+                plot.className = 'plot';
+                plot.dataset.index = i;
+                plot.innerHTML = `<div class="progress-bar"></div><div class="plot-content"></div>`;
+                plot.addEventListener('mouseenter', () => { currentHoveredPlot = i; });
+                plot.addEventListener('mouseleave', () => { currentHoveredPlot = -1; tooltipEl.classList.remove('visible'); });
+                plot.addEventListener('mousemove', (e) => {
+                    if (currentHoveredPlot !== -1 && state.plots[currentHoveredPlot].crop) {
+                        tooltipEl.style.left = (e.pageX + 15) + 'px';
+                        tooltipEl.style.top = (e.pageY + 15) + 'px';
+                        tooltipEl.classList.add('visible');
+                    }
+                });
+                plot.onclick = () => handlePlotClick(i);
+                gridEl.appendChild(plot);
+            }
+        }
+
+        function renderAchievements() {
+            const listEl = document.getElementById('achievements-list');
+            listEl.innerHTML = '';
+            achievementsList.forEach(a => {
+                const isUnlocked = state.achievements.includes(a.id);
+                const item = document.createElement('div');
+                item.className = `achievement-item ${isUnlocked ? 'unlocked' : ''}`;
+                item.innerHTML = `<div class="achievement-icon">${isUnlocked ? a.icon : '🔒'}</div>
+                    <div class="achievement-details"><strong>${isUnlocked ? a.name : '???'}</strong><span>${a.description}</span></div>`;
+                listEl.appendChild(item);
+            });
+        }
+
+        function renderSeedSelector() {
+            selectorEl.innerHTML = '';
+            for (const [key, crop] of Object.entries(crops)) {
+                if (!crop.unlocked) continue;
+                const btn = document.createElement('button');
+                btn.className = `seed-btn ${key === state.selectedSeed ? 'active' : ''}`;
+                btn.innerHTML = `<div class="season-badge">${SEASON_ICONS[crop.season]}</div>${crop.emoji} ${crop.name}<br>(${crop.cost}c)`;
+                
+                btn.addEventListener('mouseenter', () => {
+                    const currentSeason = getCurrentSeasonData().season;
+                    const diff = getSeasonDiff(currentSeason, crop.season);
+                    let growthStr = `${crop.growTime}s`; 
+                    let profitStr = crop.season === 3 && crop.tier === 6 ? `200-500c` : `${crop.reward}c`; 
+                    let condition = crop.season === 4 ? "Secret Seed" : "Neutral Season";
+
+                    if (crop.season !== 4) {
+                        if (diff === 0) {
+                            profitStr = crop.season === 3 && crop.tier === 6 ? `<span style="color: #66bb6a">400-1000c (1.5x)</span>` : `<span style="color: #66bb6a">${crop.reward * 1.5}c (1.5x)</span>`;
+                            condition = `<span style="color: #66bb6a">Perfect Season!</span>`;
+                        } else if (diff === 2) {
+                            growthStr = `<span style="color: #ef5350">${crop.growTime * 2}s (2x Slower)</span>`;
+                            profitStr = crop.season === 3 && crop.tier === 6 ? `<span style="color: #ef5350">100-250c (0.5x)</span>` : `<span style="color: #ef5350">${Math.floor(crop.reward * 0.5)}c (0.5x)</span>`;
+                            condition = `<span style="color: #ef5350">Opposite Season</span>`;
+                        }
+                    }
+
+                    let descStr = crop.description ? `<br><small style="color:#b2ebf2; display:block; margin-top:4px; white-space:normal; max-width:200px;"><i>${crop.description}</i></small>` : '';
+
+                    tooltipEl.innerHTML = `<strong>${crop.name}</strong> ${SEASON_ICONS[crop.season]}<br>💰 Cost: ${crop.cost}c<br>📦 Expected: ${profitStr}<br>⏱️ Grow Time: ${growthStr}<br><em>${condition}</em>${descStr}`;
+                    tooltipEl.classList.add('visible');
+                });
+
+                btn.addEventListener('mousemove', (e) => { tooltipEl.style.left = (e.pageX + 15) + 'px'; tooltipEl.style.top = (e.pageY + 15) + 'px'; });
+                btn.addEventListener('mouseleave', () => { tooltipEl.classList.remove('visible'); });
+                btn.onclick = () => {
+                    document.querySelectorAll('.seed-btn').forEach(b => b.classList.remove('active'));
+                    btn.classList.add('active');
+                    state.selectedSeed = key;
+                    saveGame();
+                };
+                selectorEl.appendChild(btn);
+            }
+        }
+
+        function renderShop() {
+            shopListEl.innerHTML = '';
+            const currentSeasonData = getCurrentSeasonData();
+            let showBufferWarning = false;
+            
+            const activePlotsCount = state.plots.slice(0, state.gridSize * state.gridSize).filter(p => p && p.crop).length;
+            const canSeePogfruit = state.coins < 10 && activePlotsCount === 0;
+
+            for (const [key, crop] of Object.entries(crops)) {
+                if (crop.unlocked) continue;
+                
+                if (key === 'pogfruit') {
+                    const item = document.createElement('div');
+                    item.className = 'shop-item';
+                    if (canSeePogfruit) {
+                        item.innerHTML = `<span>${SEASON_ICONS[crop.season]} ${crop.emoji} Unlock ${crop.name}<br><small>Base Grow: ${crop.growTime}s | Base Reward: ${crop.reward}c</small></span><button onclick="buyCrop('${key}')">${crop.unlockCost}c</button>`;
+                    } else {
+                        item.innerHTML = `<span style="color: #888;">❓ ???<br><small>A secret is required to unlock this seed</small></span><button disabled style="background: #ccc; color: #666;">???</button>`;
+                        item.style.backgroundColor = '#eaeaea'; item.style.borderColor = '#d0d0d0';
+                    }
+                    shopListEl.appendChild(item);
+                    continue;
+                }
+                
+                let isOutOfSeason = (crop.tier > 1 && crop.tier < 6 && crop.season !== currentSeasonData.season);
+                let isLockedTier6 = crop.tier === 6 && (crop.season !== currentSeasonData.season || state.gridSize < 5);
+
+                const item = document.createElement('div');
+                item.className = 'shop-item';
+                
+                if (isOutOfSeason || isLockedTier6) {
+                    let reqText = isLockedTier6 && crop.season === currentSeasonData.season ? `Requires 5x5 Grid` : `Available in ${SEASON_NAMES[crop.season]}`;
+                    if (isLockedTier6 && crop.season !== currentSeasonData.season) reqText = `Available in ${SEASON_NAMES[crop.season]} (Requires 5x5)`;
+                    
+                    item.innerHTML = `<span style="color: #888;">❓ ???<br><small>${reqText}</small></span><button disabled style="background: #ccc; color: #666;">???</button>`;
+                    item.style.backgroundColor = '#eaeaea';
+                    item.style.borderColor = '#d0d0d0';
+                } else {
+                    const canAfford = state.coins >= (crop.unlockCost + MIN_COIN_BUFFER);
+                    if (!canAfford && state.coins >= crop.unlockCost) showBufferWarning = true;
+                    item.innerHTML = `<span>${SEASON_ICONS[crop.season]} ${crop.emoji} Unlock ${crop.name}<br><small>Base Grow: ${crop.growTime}s | Base Reward: ${crop.reward === 0 ? '?' : crop.reward}c</small></span><button onclick="buyCrop('${key}')" ${canAfford ? '' : 'disabled'}>${crop.unlockCost}c</button>`;
+                }
+                shopListEl.appendChild(item);
+            }
+
+            for (const [key, up] of Object.entries(upgrades)) {
+                if (up.purchased) continue;
+                const item = document.createElement('div');
+                item.className = 'shop-item';
+                const canAfford = state.coins >= (up.cost + MIN_COIN_BUFFER);
+                if (!canAfford && state.coins >= up.cost) showBufferWarning = true;
+                item.innerHTML = `<span>📐 ${up.name}</span><button onclick="buyUpgrade('${key}')" ${canAfford ? '' : 'disabled'}>${up.cost}c</button>`;
+                shopListEl.appendChild(item);
+            }
+            
+            const warningEl = document.getElementById('buffer-warning');
+            if (warningEl) warningEl.style.display = showBufferWarning ? 'block' : 'none';
+        }
+
+        window.buyCrop = function(key) {
+            const crop = crops[key];
+            if (state.coins >= crop.unlockCost + (key === 'pogfruit' ? 0 : MIN_COIN_BUFFER)) {
+                state.coins -= crop.unlockCost;
+                crop.unlocked = true;
+                state.unlockedCrops.push(key);
+                state.selectedSeed = key;
+                
+                unlockAchievement('buy_first');
+                if (crop.tier >= 5 && crop.tier !== 7) unlockAchievement('buy_tier5');
+                renderShop(); renderSeedSelector();
+                saveGame();
+            }
+        }
+
+        window.buyUpgrade = function(key) {
+            const up = upgrades[key];
+            if (state.coins >= up.cost + MIN_COIN_BUFFER) {
+                state.coins -= up.cost;
+                up.purchased = true;
+                state.purchasedUpgrades.push(key);
+                state.gridSize = up.size;
+                renderGrid(); renderShop();
+                saveGame();
+            }
+        }
+
+        function calculateHarvestReward(plotData, index, now, currentSeasonData) {
+            const cropInfo = crops[plotData.crop];
+            const diff = getSeasonDiff(currentSeasonData.season, cropInfo.season);
+            let baseReward = cropInfo.reward;
+
+            if (plotData.crop === 'clover') {
+                baseReward = Math.floor(Math.random() * 301) + 200;
+            }
+
+            let finalReward = baseReward;
+            if (cropInfo.season !== 4) {
+                if (diff === 0) finalReward = baseReward * 2;
+                else if (diff === 2) finalReward = Math.floor(baseReward * 0.5);
+            }
+
+            if (plotData.crop === 'saguaro') {
+                const effDuration = getEffectiveDuration(plotData, index);
+                const matureTime = (now - plotData.plantedAt) - effDuration;
+                if (matureTime > 0) {
+                    finalReward += Math.floor(matureTime / 10);
+                }
+            }
+
+            let palmBonus = 0;
+            const adj = getAdjacentPlots(index, state.gridSize);
+            for (let i of adj) {
+                const adjPlot = state.plots[i];
+                if (adjPlot && adjPlot.crop === 'palm') {
+                    const elapsed = now - adjPlot.plantedAt;
+                    if (elapsed >= adjPlot.duration) palmBonus += 0.5;
+                }
+            }
+            finalReward = Math.floor(finalReward * (1 + palmBonus));
+            return finalReward;
+        }
+
+        function handlePlotClick(index) {
+            const plotData = state.plots[index];
+            const now = getSimulatedTime();
+            const currentSeasonData = getCurrentSeasonData();
+
+            if (!plotData.crop) {
+                const seed = crops[state.selectedSeed];
+                if (state.coins >= seed.cost) {
+                    state.coins -= seed.cost;
+                    plotData.crop = state.selectedSeed;
+                    plotData.plantedAt = now;
+                    plotData.seasonPlanted = currentSeasonData.season;
+                    plotData.cyclePlanted = currentSeasonData.cycle;
+                    const diff = getSeasonDiff(currentSeasonData.season, seed.season);
+                    plotData.duration = (diff === 2 && seed.season !== 4) ? (seed.growTime * 2) : seed.growTime;
+                    
+                    if (state.selectedSeed === 'pogfruit') unlockAchievement('plant_secret');
+                }
+            } 
+            else {
+                const effDuration = getEffectiveDuration(plotData, index);
+                const elapsed = now - plotData.plantedAt;
+                
+                if (elapsed >= effDuration) {
+                    const finalReward = calculateHarvestReward(plotData, index, now, currentSeasonData);
+                    state.coins += finalReward;
+                    state.harvests += 1;
+                    onHarvest(plotData.crop, currentSeasonData.season, false, finalReward);
+                    plotData.crop = null;
+                }
+            }
+            updateGame();
+            saveGame();
+        }
+
+        window.harvestAll = function() {
+            const now = getSimulatedTime();
+            const currentSeasonData = getCurrentSeasonData();
+            let harvestedAnything = false;
+            
+            const activePlotsCount = state.plots.slice(0, state.gridSize * state.gridSize).filter(p => p && p.crop).length;
+            const isFullGridHarvest = activePlotsCount === (state.gridSize * state.gridSize);
+            
+            const allActiveAreMature = state.plots.slice(0, state.gridSize * state.gridSize).every((p, i) => {
+                if (!p || !p.crop) return true; 
+                return (now - p.plantedAt) >= getEffectiveDuration(p, i);
+            });
+
+            const countsForFullGrid = isFullGridHarvest && allActiveAreMature;
+            let allStrawberries = false;
+            let allWheat = false;
+            
+            if (countsForFullGrid && state.gridSize === 5) {
+                allStrawberries = state.plots.slice(0, 25).every(p => p && p.crop === 'strawberry');
+                allWheat = state.plots.slice(0, 25).every(p => p && p.crop === 'wheat');
+            }
+
+            const harvestedTypesThisClick = new Set();
+
+            state.plots.forEach((plotData, i) => {
+                if (!plotData.crop) return;
+                const effDuration = getEffectiveDuration(plotData, i);
+                const elapsed = now - plotData.plantedAt;
+                
+                if (elapsed >= effDuration) {
+                    const finalReward = calculateHarvestReward(plotData, i, now, currentSeasonData);
+                    state.coins += finalReward;
+                    state.harvests += 1;
+                    
+                    onHarvest(plotData.crop, currentSeasonData.season, countsForFullGrid, finalReward);
+                    harvestedTypesThisClick.add(plotData.crop);
+                    
+                    plotData.crop = null;
+                    harvestedAnything = true;
+                }
+            });
+
+            if (countsForFullGrid && state.gridSize === 5) {
+                if (allStrawberries) unlockAchievement('fill_5x5_strawberry');
+                if (allWheat) unlockAchievement('fill_5x5_wheat');
+                if (harvestedTypesThisClick.size === 25) unlockAchievement('harvest_all_types');
+            }
+
+            if (harvestedAnything) {
+                updateGame();
+                saveGame();
+            }
+        };
+
+        function updateGame() {
+            const now = getSimulatedTime();
+            const seasonData = getCurrentSeasonData();
+            
+            if (lastSeasonRendered !== seasonData.season) {
+                document.body.className = SEASON_CLASSES[seasonData.season];
+                document.getElementById('current-season-display').innerHTML = `${seasonData.icon} ${seasonData.name}`;
+                if (document.getElementById('tab-shop').classList.contains('active')) renderShop();
+                lastSeasonRendered = seasonData.season;
+            }
+            
+            document.getElementById('season-timer').innerHTML = `⏱️ ${formatTime(seasonData.secondsLeft)}`;
+
+            const plotEls = gridEl.children;
+            const visiblePlots = state.gridSize * state.gridSize;
+            
+            for(let i=0; i < visiblePlots; i++) {
+                const plotData = state.plots[i];
+                if (!plotEls[i]) continue;
+                
+                const el = plotEls[i];
+                const progressBar = el.querySelector('.progress-bar');
+                const content = el.querySelector('.plot-content');
+                el.style.backgroundColor = '';
+
+                if (!plotData || !plotData.crop) {
+                    progressBar.style.height = '0%';
+                    content.textContent = '';
+                } else {
+                    const effDuration = getEffectiveDuration(plotData, i);
+                    const elapsed = now - plotData.plantedAt;
+                    
+                    if (elapsed < effDuration) {
+                        const progress = Math.min(1, elapsed / effDuration);
+                        progressBar.style.height = `${progress * 100}%`;
+                        content.textContent = '🌱';
+                        progressBar.style.backgroundColor = 'rgba(56, 142, 60, 0.3)'; 
+                    } 
+                    else {
+                        const diff = getSeasonDiff(seasonData.season, crops[plotData.crop].season);
+                        if (diff === 0 || crops[plotData.crop].season === 4) el.style.backgroundColor = 'rgba(102, 187, 106, 0.25)';
+                        else if (diff === 2) el.style.backgroundColor = 'rgba(239, 83, 80, 0.25)';
+                        else el.style.backgroundColor = 'rgba(251, 192, 45, 0.25)';
+                        
+                        progressBar.style.height = '100%';
+                        progressBar.style.backgroundColor = 'rgba(56, 142, 60, 0.5)'; 
+                        content.textContent = crops[plotData.crop].emoji;
+                    }
+                }
+            }
+
+            if (currentHoveredPlot !== -1) {
+                const plotData = state.plots[currentHoveredPlot];
+                if (plotData && plotData.crop) {
+                    const cropInfo = crops[plotData.crop];
+                    const effDuration = getEffectiveDuration(plotData, currentHoveredPlot);
+                    const elapsed = now - plotData.plantedAt;
+                    const remaining = Math.max(0, effDuration - elapsed);
+
+                    let buffStr = "";
+                    let palmBonus = 0;
+                    let fungusMultiplier = 1;
+                    
+                    const adj = getAdjacentPlots(currentHoveredPlot, state.gridSize);
+                    for (let i of adj) {
+                        const adjPlot = state.plots[i];
+                        if (adjPlot && adjPlot.crop === 'palm') {
+                            if ((now - adjPlot.plantedAt) >= adjPlot.duration) palmBonus += 0.5;
+                        }
+                        if (adjPlot && adjPlot.crop === 'fungus') {
+                            if ((now - adjPlot.plantedAt) >= adjPlot.duration) fungusMultiplier += 0.5;
+                        }
+                    }
+
+                    if (palmBonus > 0 || fungusMultiplier > 1) {
+                        let buffs = [];
+                        if (fungusMultiplier > 1) buffs.push(`+${(fungusMultiplier - 1) * 100}% Speed`);
+                        if (palmBonus > 0) buffs.push(`+${palmBonus * 100}% Yield`);
+                        buffStr = `<br>✨ Active Buffs: <span style="color:#81c784">${buffs.join(', ')}</span>`;
+                    }
+                    
+                    if (remaining > 0) {
+                        tooltipEl.innerHTML = `<strong>${cropInfo.emoji} ${cropInfo.name}</strong>${buffStr}<br>⏳ Time left: ${formatTime(Math.ceil(remaining))}`;
+                    } else {
+                        let rewardText = `✨ Ready to harvest!`;
+                        if (plotData.crop === 'saguaro') {
+                            const matureTime = (now - plotData.plantedAt) - effDuration;
+                            rewardText = `✨ Ready! Bonus: +${Math.floor(matureTime / 10)}c`;
+                        } else if (plotData.crop === 'palm') {
+                            rewardText = `✨ Enhancing adjacent plants!`;
+                        } else if (plotData.crop === 'fungus') {
+                            rewardText = `✨ Speeding up adjacent plants!`;
+                        }
+                        tooltipEl.innerHTML = `<strong>${cropInfo.emoji} ${cropInfo.name}</strong>${buffStr}<br>${rewardText}`;
+                    }
+                }
+            }
+
+            if (coinEl.textContent != state.coins) {
+                coinEl.textContent = state.coins;
+                if (document.getElementById('tab-shop').classList.contains('active')) renderShop();
+            }
+            
+            harvestEl.textContent = state.harvests;
+            checkAchievements();
+        }
+
+        // Load saved progress before initial render
+        loadGame();
+        renderGrid();
+        renderSeedSelector();
+        updateGame();
+
+        setInterval(updateGame, 100);
+        setInterval(saveGame, 1000);
+    </script>
+</body>
+</html>
