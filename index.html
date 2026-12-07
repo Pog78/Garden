@@ -109,13 +109,25 @@
         .tab-content { display: none; flex: 1; }
         .tab-content.active { display: flex; flex-direction: column; }
 
-        .grid { display: grid; gap: 8px; width: 100%; max-width: 360px; }
+        .grid { display: grid; gap: 8px; width: 100%; max-width: 360px; user-select: none; -webkit-user-select: none; touch-action: none; }
         .plot {
             background-color: var(--soil-empty); aspect-ratio: 1; border-radius: 6px; cursor: pointer;
             display: flex; flex-direction: column; justify-content: center; align-items: center;
-            position: relative; overflow: hidden; border: 2px solid transparent; transition: border-color 0.2s, background-color 0.3s;
+            position: relative; overflow: hidden; border: 2px solid transparent; transition: border-color 0.2s, background-color 0.3s, transform 0.1s;
+            user-select: none; -webkit-user-select: none;
         }
-        .plot:hover { border-color: var(--accent-green); }
+        .plot:hover, .plot.drag-over { border-color: var(--accent-green); }
+        .plot.drag-over { transform: scale(0.96); }
+
+        .drag-ghost {
+            position: fixed;
+            pointer-events: none;
+            z-index: 1500;
+            font-size: 2rem;
+            transform: translate(-50%, -50%) scale(1.1);
+            filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.25));
+            display: none;
+        }
 
         .progress-bar {
             position: absolute; bottom: 0; left: 0; width: 100%;
@@ -124,7 +136,7 @@
         .plot-content { z-index: 2; font-size: 2rem; pointer-events: none; }
 
         .seed-selector { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; max-height: 400px; overflow-y: auto; padding-right: 4px; align-content: start; }
-        .seed-btn, .shop-btn { background: #f0f0f0; border: 1px solid var(--border-color); color: #333; padding: 8px; border-radius: 6px; cursor: pointer; font-size: 0.8rem; transition: all 0.2s; position: relative; font-family: 'Poppins', sans-serif; }
+        .seed-btn, .shop-btn { background: #f0f0f0; border: 1px solid var(--border-color); color: #333; padding: 8px; border-radius: 6px; cursor: pointer; font-size: 0.8rem; transition: all 0.2s; position: relative; font-family: 'Poppins', sans-serif; user-select: none; -webkit-user-select: none; }
         .seed-btn.active { background: var(--accent-green); color: white; font-weight: bold; border-color: var(--accent-green); }
         .seed-btn:hover:not(.active), .shop-btn:hover { background: #e4e4e4; }
 
@@ -280,6 +292,7 @@
 
     <div id="game-tooltip" class="game-tooltip"></div>
     <div id="toast-container" class="toast-container"></div>
+    <div id="drag-ghost" class="drag-ghost"></div>
 
     <script>
         const SAVE_KEY = 'pocket_garden_save_v1';
@@ -541,9 +554,14 @@
         const coinEl = document.getElementById('coin-count');
         const harvestEl = document.getElementById('harvest-count');
         const tooltipEl = document.getElementById('game-tooltip');
+        const dragGhostEl = document.getElementById('drag-ghost');
         
         let lastSeasonRendered = -1;
         let currentHoveredPlot = -1;
+        let isDragPlanting = false;
+        let pendingSeedDrag = null;
+        let activeDragSeedKey = null;
+        let lastDragOverPlotEl = null;
 
         function getCurrentSeasonData() {
             const nowSeconds = getSimulatedTime();
@@ -744,6 +762,72 @@
             }
         }
 
+        function selectSeed(key) {
+            state.selectedSeed = key;
+            document.querySelectorAll('.seed-btn').forEach(b => {
+                b.classList.toggle('active', b.dataset.seed === key);
+            });
+            saveGame();
+        }
+
+        function updateDragGhost(clientX, clientY, seedKey) {
+            const crop = crops[seedKey];
+            if (!crop) return;
+            dragGhostEl.textContent = crop.emoji;
+            dragGhostEl.style.left = clientX + 'px';
+            dragGhostEl.style.top = clientY + 'px';
+            dragGhostEl.style.display = 'block';
+        }
+
+        function tryDragPlantAtPoint(clientX, clientY) {
+            const target = document.elementFromPoint(clientX, clientY);
+            const plotEl = target ? target.closest('.plot') : null;
+            if (lastDragOverPlotEl && lastDragOverPlotEl !== plotEl) {
+                lastDragOverPlotEl.classList.remove('drag-over');
+            }
+            lastDragOverPlotEl = plotEl;
+            if (plotEl) {
+                plotEl.classList.add('drag-over');
+                const idx = Number(plotEl.dataset.index);
+                if (!Number.isNaN(idx) && state.plots[idx] && !state.plots[idx].crop) {
+                    plantPlot(idx, activeDragSeedKey || state.selectedSeed);
+                }
+            }
+        }
+
+        function stopDragPlanting() {
+            isDragPlanting = false;
+            pendingSeedDrag = null;
+            activeDragSeedKey = null;
+            dragGhostEl.style.display = 'none';
+            if (lastDragOverPlotEl) {
+                lastDragOverPlotEl.classList.remove('drag-over');
+                lastDragOverPlotEl = null;
+            }
+        }
+
+        document.addEventListener('pointermove', (e) => {
+            if (pendingSeedDrag && !isDragPlanting) {
+                const dist = Math.hypot(e.clientX - pendingSeedDrag.startX, e.clientY - pendingSeedDrag.startY);
+                if (dist >= 6) {
+                    isDragPlanting = true;
+                    activeDragSeedKey = pendingSeedDrag.key;
+                    tooltipEl.classList.remove('visible');
+                    updateDragGhost(e.clientX, e.clientY, activeDragSeedKey);
+                }
+            }
+            if (isDragPlanting) {
+                if (pendingSeedDrag) {
+                    updateDragGhost(e.clientX, e.clientY, activeDragSeedKey);
+                }
+                tryDragPlantAtPoint(e.clientX, e.clientY);
+            }
+        });
+
+        window.addEventListener('pointerup', stopDragPlanting);
+        window.addEventListener('pointercancel', stopDragPlanting);
+        window.addEventListener('blur', stopDragPlanting);
+
         function renderGrid() {
             gridEl.style.gridTemplateColumns = `repeat(${state.gridSize}, 1fr)`;
             gridEl.innerHTML = '';
@@ -755,13 +839,34 @@
                 plot.addEventListener('mouseenter', () => { currentHoveredPlot = i; });
                 plot.addEventListener('mouseleave', () => { currentHoveredPlot = -1; tooltipEl.classList.remove('visible'); });
                 plot.addEventListener('mousemove', (e) => {
-                    if (currentHoveredPlot !== -1 && state.plots[currentHoveredPlot].crop) {
+                    if (!isDragPlanting && !pendingSeedDrag && currentHoveredPlot !== -1 && state.plots[currentHoveredPlot].crop) {
                         tooltipEl.style.left = (e.pageX + 15) + 'px';
                         tooltipEl.style.top = (e.pageY + 15) + 'px';
                         tooltipEl.classList.add('visible');
                     }
                 });
-                plot.onclick = () => handlePlotClick(i);
+                plot.addEventListener('pointerdown', (e) => {
+                    if (e.pointerType === 'mouse' && e.button !== 0) return;
+                    e.preventDefault();
+                    const plotData = state.plots[i];
+                    const now = getSimulatedTime();
+                    syncAllPlotsGrowth(now);
+
+                    if (!plotData.crop) {
+                        plantPlot(i, state.selectedSeed);
+                        isDragPlanting = true;
+                        activeDragSeedKey = state.selectedSeed;
+                        tooltipEl.classList.remove('visible');
+                        plot.classList.add('drag-over');
+                        lastDragOverPlotEl = plot;
+                    } else if (isPlotMature(plotData, now)) {
+                        handlePlotClick(i);
+                    } else {
+                        isDragPlanting = true;
+                        activeDragSeedKey = state.selectedSeed;
+                        tooltipEl.classList.remove('visible');
+                    }
+                });
                 gridEl.appendChild(plot);
             }
         }
@@ -785,9 +890,11 @@
                 if (!crop.unlocked) continue;
                 const btn = document.createElement('button');
                 btn.className = `seed-btn ${key === state.selectedSeed ? 'active' : ''}`;
+                btn.dataset.seed = key;
                 btn.innerHTML = `<div class="season-badge">${SEASON_ICONS[crop.season]}</div>${crop.emoji} ${crop.name}<br>(${crop.cost}c)`;
                 
                 btn.addEventListener('mouseenter', () => {
+                    if (isDragPlanting) return;
                     const currentSeason = getCurrentSeasonData().season;
                     const diff = getSeasonDiff(currentSeason, crop.season);
                     let growthStr = `${crop.growTime}s`; 
@@ -811,13 +918,21 @@
                     tooltipEl.classList.add('visible');
                 });
 
-                btn.addEventListener('mousemove', (e) => { tooltipEl.style.left = (e.pageX + 15) + 'px'; tooltipEl.style.top = (e.pageY + 15) + 'px'; });
+                btn.addEventListener('mousemove', (e) => {
+                    if (isDragPlanting) return;
+                    tooltipEl.style.left = (e.pageX + 15) + 'px';
+                    tooltipEl.style.top = (e.pageY + 15) + 'px';
+                });
                 btn.addEventListener('mouseleave', () => { tooltipEl.classList.remove('visible'); });
+                btn.addEventListener('pointerdown', (e) => {
+                    if (e.pointerType === 'mouse' && e.button !== 0) return;
+                    selectSeed(key);
+                    if (e.pointerType === 'mouse') {
+                        pendingSeedDrag = { key, startX: e.clientX, startY: e.clientY };
+                    }
+                });
                 btn.onclick = () => {
-                    document.querySelectorAll('.seed-btn').forEach(b => b.classList.remove('active'));
-                    btn.classList.add('active');
-                    state.selectedSeed = key;
-                    saveGame();
+                    selectSeed(key);
                 };
                 selectorEl.appendChild(btn);
             }
@@ -953,6 +1068,33 @@
             return finalReward;
         }
 
+        function plantPlot(index, seedKey = state.selectedSeed) {
+            const plotData = state.plots[index];
+            const seed = crops[seedKey];
+            if (!plotData || plotData.crop || !seed) return false;
+            if (state.coins < seed.cost) return false;
+
+            const now = getSimulatedTime();
+            syncAllPlotsGrowth(now);
+            const currentSeasonData = getCurrentSeasonData();
+
+            state.coins -= seed.cost;
+            plotData.crop = seedKey;
+            plotData.plantedAt = now;
+            plotData.seasonPlanted = currentSeasonData.season;
+            plotData.cyclePlanted = currentSeasonData.cycle;
+            const diff = getSeasonDiff(currentSeasonData.season, seed.season);
+            plotData.duration = (diff === 2 && seed.season !== 4) ? (seed.growTime * 2) : seed.growTime;
+            plotData.finishAt = now + plotData.duration;
+            plotData.appliedFungusMultiplier = 1;
+            syncAllPlotsGrowth(now);
+
+            if (seedKey === 'pogfruit') unlockAchievement('plant_secret');
+            updateGame();
+            saveGame();
+            return true;
+        }
+
         function handlePlotClick(index) {
             const plotData = state.plots[index];
             const now = getSimulatedTime();
@@ -960,30 +1102,15 @@
             const currentSeasonData = getCurrentSeasonData();
 
             if (!plotData.crop) {
-                const seed = crops[state.selectedSeed];
-                if (state.coins >= seed.cost) {
-                    state.coins -= seed.cost;
-                    plotData.crop = state.selectedSeed;
-                    plotData.plantedAt = now;
-                    plotData.seasonPlanted = currentSeasonData.season;
-                    plotData.cyclePlanted = currentSeasonData.cycle;
-                    const diff = getSeasonDiff(currentSeasonData.season, seed.season);
-                    plotData.duration = (diff === 2 && seed.season !== 4) ? (seed.growTime * 2) : seed.growTime;
-                    plotData.finishAt = now + plotData.duration;
-                    plotData.appliedFungusMultiplier = 1;
-                    syncAllPlotsGrowth(now);
-
-                    if (state.selectedSeed === 'pogfruit') unlockAchievement('plant_secret');
-                }
-            } 
-            else {
-                if (isPlotMature(plotData, now)) {
-                    const finalReward = calculateHarvestReward(plotData, index, now, currentSeasonData);
-                    state.coins += finalReward;
-                    state.harvests += 1;
-                    onHarvest(plotData.crop, currentSeasonData.season, false, finalReward);
-                    clearPlot(plotData);
-                }
+                plantPlot(index, state.selectedSeed);
+                return;
+            }
+            if (isPlotMature(plotData, now)) {
+                const finalReward = calculateHarvestReward(plotData, index, now, currentSeasonData);
+                state.coins += finalReward;
+                state.harvests += 1;
+                onHarvest(plotData.crop, currentSeasonData.season, false, finalReward);
+                clearPlot(plotData);
             }
             updateGame();
             saveGame();
