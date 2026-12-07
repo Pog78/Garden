@@ -314,9 +314,10 @@
         // --- Debug Functions ---
         window.debugGrowAll = function() {
             const now = getSimulatedTime();
+            syncAllPlotsGrowth(now);
             state.plots.forEach((p) => {
-                if (p && p.crop) {
-                    p.plantedAt = now - 10000; 
+                if (p && p.crop && !isPlotMature(p, now)) {
+                    p.finishAt = now;
                 }
             });
             updateGame();
@@ -325,7 +326,7 @@
 
         window.debugSkipSeason = function() {
             const nowSeconds = getSimulatedTime();
-            const secondsToNextSeason = 1200 - (nowSeconds % 1200);
+            const secondsToNextSeason = 1200 - (((nowSeconds % 1200) + 1200) % 1200);
             baseTimeOffset += secondsToNextSeason;
             updateGame();
             saveGame();
@@ -385,7 +386,7 @@
 
         const upgrades = {
             grid4: { name: 'Expand to 4x4 Grid', cost: 1500, purchased: false, type: 'grid', size: 4 },
-            grid5: { name: 'Expand to 5x5 Grid', cost: 5000, purchased: false, type: 'grid', size: 5 }
+            grid5: { name: 'Expand to 5x5 Grid', cost: 5000, purchased: false, type: 'grid', size: 5, requires: 'grid4' }
         };
 
         const achievementsList = [
@@ -411,10 +412,10 @@
             { id: 'harvest_first', name: 'First Fruits', description: 'Harvest your first crop', icon: '🚜' },
             { id: 'harvest_50', name: 'Intern Farmer', description: 'Harvest 50 plants', icon: '🌾' },
             { id: 'harvest_100', name: 'Career Farmer', description: 'Harvest 100 plants', icon: '🏅' },
-            { id: 'harvest_200', name: 'Veteran Farmer', description: 'Harvest 200 plants', icon: '🫡' },
-            { id: 'harvest_300', name: 'Master Farmer', description: 'Harvest 300 plants', icon: '🏵️' },
-            { id: 'harvest_400', name: 'Legendary Farmer', description: 'Harvest 400 plants', icon: '🥇' },
-            { id: 'harvest_500', name: 'Grandmaster Farmer', description: 'Harvest 500 plants', icon: '👑' },
+            { id: 'harvest_250', name: 'Veteran Farmer', description: 'Harvest 250 plants', icon: '🫡' },
+            { id: 'harvest_500', name: 'Master Farmer', description: 'Harvest 500 plants', icon: '🏵️' },
+            { id: 'harvest_750', name: 'Legendary Farmer', description: 'Harvest 750 plants', icon: '🥇' },
+            { id: 'harvest_1000', name: 'Grandmaster Farmer', description: 'Harvest 1000 plants', icon: '👑' },
             { id: 'harvest_opposite_season', name: 'Opposite Day', description: 'Harvest a crop in the opposite season', icon: '🌪️' },
             { id: 'harvest_out_season', name: 'Rookie Mistake', description: 'Harvest a crop out of season', icon: '⚠️' },
             { id: 'harvest_all_types', name: 'Botanical', description: 'Harvest a full 5x5 garden containing all 25 unique plants at once', icon: '🌍' },
@@ -423,10 +424,24 @@
             { id: 'all_achievements', name: 'All Done', description: 'Collect all other achievements', icon: '✅' }
         ];
 
+        function createEmptyPlot() {
+            return { crop: null, plantedAt: 0, duration: 0, finishAt: 0, appliedFungusMultiplier: 1, seasonPlanted: 0, cyclePlanted: 0 };
+        }
+
+        function clearPlot(plotData) {
+            plotData.crop = null;
+            plotData.plantedAt = 0;
+            plotData.duration = 0;
+            plotData.finishAt = 0;
+            plotData.appliedFungusMultiplier = 1;
+            plotData.seasonPlanted = 0;
+            plotData.cyclePlanted = 0;
+        }
+
         let state = {
             coins: 60, harvests: 0, gridSize: 3, selectedSeed: 'carrot',
             unlockedCrops: ['carrot'], purchasedUpgrades: [],
-            plots: Array(25).fill(null).map(() => ({ crop: null, plantedAt: 0, duration: 0, seasonPlanted: 0, cyclePlanted: 0 })),
+            plots: Array(25).fill(null).map(() => createEmptyPlot()),
             achievements: [],
             harvestedTypes: {}
         };
@@ -466,6 +481,28 @@
                         state.purchasedUpgrades.forEach(key => {
                             if (upgrades[key]) upgrades[key].purchased = true;
                         });
+                    }
+
+                    // Normalize loaded plots for monotonic growth tracking
+                    if (Array.isArray(state.plots)) {
+                        state.plots = state.plots.map(p => {
+                            if (!p || !p.crop) return createEmptyPlot();
+                            return {
+                                crop: p.crop,
+                                plantedAt: p.plantedAt || 0,
+                                duration: p.duration || 0,
+                                finishAt: (typeof p.finishAt === 'number' && p.finishAt > 0) ? p.finishAt : ((p.plantedAt || 0) + (p.duration || 0)),
+                                appliedFungusMultiplier: (typeof p.appliedFungusMultiplier === 'number' && p.appliedFungusMultiplier >= 1) ? p.appliedFungusMultiplier : 1,
+                                seasonPlanted: p.seasonPlanted || 0,
+                                cyclePlanted: p.cyclePlanted || 0
+                            };
+                        });
+                    }
+
+                    // Keep only valid achievement IDs
+                    if (Array.isArray(state.achievements)) {
+                        const validIds = new Set(achievementsList.map(a => a.id));
+                        state.achievements = state.achievements.filter(id => validIds.has(id));
                     }
                 }
 
@@ -511,8 +548,8 @@
         function getCurrentSeasonData() {
             const nowSeconds = getSimulatedTime();
             const cycle = Math.floor(nowSeconds / 1200);
-            const currentSeason = cycle % 4;
-            const secondsLeft = 1200 - (nowSeconds % 1200);
+            const currentSeason = ((cycle % 4) + 4) % 4;
+            const secondsLeft = 1200 - (((nowSeconds % 1200) + 1200) % 1200);
             return { season: currentSeason, name: SEASON_NAMES[currentSeason], icon: SEASON_ICONS[currentSeason], secondsLeft: secondsLeft, cycle: cycle };
         }
 
@@ -540,20 +577,69 @@
             return adj;
         }
 
-        function getEffectiveDuration(plotData, index) {
-            if (!plotData || !plotData.crop) return 0;
-            let baseDuration = plotData.duration;
-            const now = getSimulatedTime();
-            let fungusMultiplier = 1;
-            const adj = getAdjacentPlots(index, state.gridSize);
-            for (let i of adj) {
-                const adjPlot = state.plots[i];
-                if (adjPlot && adjPlot.crop === 'fungus') {
-                    const elapsed = now - adjPlot.plantedAt;
-                    if (elapsed >= adjPlot.duration) fungusMultiplier += 0.5;
+        function isPlotMature(plotData, now) {
+            if (!plotData || !plotData.crop) return false;
+            const finishAt = (typeof plotData.finishAt === 'number' && plotData.finishAt > 0)
+                ? plotData.finishAt
+                : (plotData.plantedAt + plotData.duration);
+            return now >= finishAt;
+        }
+
+        function syncAllPlotsGrowth(now) {
+            const visibleCount = state.gridSize * state.gridSize;
+            for (let i = 0; i < visibleCount; i++) {
+                const p = state.plots[i];
+                if (p && p.crop) {
+                    if (typeof p.appliedFungusMultiplier !== 'number' || p.appliedFungusMultiplier < 1) {
+                        p.appliedFungusMultiplier = 1;
+                    }
+                    if (typeof p.finishAt !== 'number' || p.finishAt <= 0) {
+                        p.finishAt = p.plantedAt + p.duration;
+                    }
                 }
             }
-            return baseDuration / fungusMultiplier;
+
+            // Fixed-point loop so mature fungi instantly boost adjacent plants
+            // (including chains where one fungus accelerates another) and
+            // finishAt only ever moves earlier, never backward.
+            let changed = true;
+            let guard = 0;
+            while (changed && guard < 25) {
+                changed = false;
+                guard++;
+                for (let i = 0; i < visibleCount; i++) {
+                    const plot = state.plots[i];
+                    if (!plot || !plot.crop) continue;
+
+                    const adj = getAdjacentPlots(i, state.gridSize);
+                    const matureFungiFinishTimes = [];
+                    for (const adjIdx of adj) {
+                        const adjPlot = state.plots[adjIdx];
+                        if (adjPlot && adjPlot.crop === 'fungus' && isPlotMature(adjPlot, now)) {
+                            matureFungiFinishTimes.push(adjPlot.finishAt);
+                        }
+                    }
+
+                    const currentMultiplier = 1 + 0.5 * matureFungiFinishTimes.length;
+                    if (currentMultiplier > plot.appliedFungusMultiplier + 1e-9) {
+                        matureFungiFinishTimes.sort((a, b) => a - b);
+                        const stepsToAdd = Math.round((currentMultiplier - plot.appliedFungusMultiplier) / 0.5);
+                        const newFinishTimes = matureFungiFinishTimes.slice(-stepsToAdd);
+
+                        for (const fFinish of newFinishTimes) {
+                            const oldMult = plot.appliedFungusMultiplier;
+                            const newMult = oldMult + 0.5;
+                            const eventTime = Math.max(plot.plantedAt, Math.min(now, fFinish));
+                            if (eventTime < plot.finishAt) {
+                                const remainingAtEvent = plot.finishAt - eventTime;
+                                plot.finishAt = eventTime + remainingAtEvent * (oldMult / newMult);
+                            }
+                            plot.appliedFungusMultiplier = newMult;
+                        }
+                        changed = true;
+                    }
+                }
+            }
         }
 
         function unlockAchievement(id) {
@@ -617,10 +703,10 @@
             unlockAchievement('harvest_first');
             if (state.harvests >= 50) unlockAchievement('harvest_50');
             if (state.harvests >= 100) unlockAchievement('harvest_100');
-            if (state.harvests >= 200) unlockAchievement('harvest_200');
-            if (state.harvests >= 300) unlockAchievement('harvest_300');
-            if (state.harvests >= 400) unlockAchievement('harvest_400');
+            if (state.harvests >= 250) unlockAchievement('harvest_250');
             if (state.harvests >= 500) unlockAchievement('harvest_500');
+            if (state.harvests >= 750) unlockAchievement('harvest_750');
+            if (state.harvests >= 1000) unlockAchievement('harvest_1000');
             if (isFullGridHarvest) unlockAchievement('harvest_full');
             if (cropKey === 'clover' && finalReward >= 750) unlockAchievement('clover_lucky');
 
@@ -710,7 +796,7 @@
 
                     if (crop.season !== 4) {
                         if (diff === 0) {
-                            profitStr = crop.season === 3 && crop.tier === 6 ? `<span style="color: #66bb6a">400-1000c (1.5x)</span>` : `<span style="color: #66bb6a">${crop.reward * 1.5}c (1.5x)</span>`;
+                            profitStr = crop.season === 3 && crop.tier === 6 ? `<span style="color: #66bb6a">400-1000c (2x)</span>` : `<span style="color: #66bb6a">${crop.reward * 2}c (2x)</span>`;
                             condition = `<span style="color: #66bb6a">Perfect Season!</span>`;
                         } else if (diff === 2) {
                             growthStr = `<span style="color: #ef5350">${crop.growTime * 2}s (2x Slower)</span>`;
@@ -786,9 +872,17 @@
                 if (up.purchased) continue;
                 const item = document.createElement('div');
                 item.className = 'shop-item';
-                const canAfford = state.coins >= (up.cost + MIN_COIN_BUFFER);
-                if (!canAfford && state.coins >= up.cost) showBufferWarning = true;
-                item.innerHTML = `<span>📐 ${up.name}</span><button onclick="buyUpgrade('${key}')" ${canAfford ? '' : 'disabled'}>${up.cost}c</button>`;
+                const isLocked = up.requires && !upgrades[up.requires].purchased;
+                if (isLocked) {
+                    const reqName = upgrades[up.requires].size + 'x' + upgrades[up.requires].size + ' Grid';
+                    item.innerHTML = `<span style="color: #888;">🔒 ${up.name}<br><small>Requires ${reqName}</small></span><button disabled style="background: #ccc; color: #666;">${up.cost}c</button>`;
+                    item.style.backgroundColor = '#eaeaea';
+                    item.style.borderColor = '#d0d0d0';
+                } else {
+                    const canAfford = state.coins >= (up.cost + MIN_COIN_BUFFER);
+                    if (!canAfford && state.coins >= up.cost) showBufferWarning = true;
+                    item.innerHTML = `<span>📐 ${up.name}</span><button onclick="buyUpgrade('${key}')" ${canAfford ? '' : 'disabled'}>${up.cost}c</button>`;
+                }
                 shopListEl.appendChild(item);
             }
             
@@ -813,12 +907,14 @@
 
         window.buyUpgrade = function(key) {
             const up = upgrades[key];
+            if (!up || up.purchased) return;
+            if (up.requires && !upgrades[up.requires].purchased) return;
             if (state.coins >= up.cost + MIN_COIN_BUFFER) {
                 state.coins -= up.cost;
                 up.purchased = true;
                 state.purchasedUpgrades.push(key);
-                state.gridSize = up.size;
-                renderGrid(); renderShop();
+                state.gridSize = Math.max(state.gridSize, up.size);
+                renderGrid(); renderShop(); updateGame();
                 saveGame();
             }
         }
@@ -832,27 +928,25 @@
                 baseReward = Math.floor(Math.random() * 301) + 200;
             }
 
+            if (plotData.crop === 'saguaro') {
+                const matureTime = now - plotData.finishAt;
+                if (matureTime > 0) {
+                    baseReward += Math.floor(matureTime / 10);
+                }
+            }
+
             let finalReward = baseReward;
             if (cropInfo.season !== 4) {
                 if (diff === 0) finalReward = baseReward * 2;
                 else if (diff === 2) finalReward = Math.floor(baseReward * 0.5);
             }
 
-            if (plotData.crop === 'saguaro') {
-                const effDuration = getEffectiveDuration(plotData, index);
-                const matureTime = (now - plotData.plantedAt) - effDuration;
-                if (matureTime > 0) {
-                    finalReward += Math.floor(matureTime / 10);
-                }
-            }
-
             let palmBonus = 0;
             const adj = getAdjacentPlots(index, state.gridSize);
             for (let i of adj) {
                 const adjPlot = state.plots[i];
-                if (adjPlot && adjPlot.crop === 'palm') {
-                    const elapsed = now - adjPlot.plantedAt;
-                    if (elapsed >= adjPlot.duration) palmBonus += 0.5;
+                if (adjPlot && adjPlot.crop === 'palm' && isPlotMature(adjPlot, now)) {
+                    palmBonus += 0.5;
                 }
             }
             finalReward = Math.floor(finalReward * (1 + palmBonus));
@@ -862,6 +956,7 @@
         function handlePlotClick(index) {
             const plotData = state.plots[index];
             const now = getSimulatedTime();
+            syncAllPlotsGrowth(now);
             const currentSeasonData = getCurrentSeasonData();
 
             if (!plotData.crop) {
@@ -874,20 +969,20 @@
                     plotData.cyclePlanted = currentSeasonData.cycle;
                     const diff = getSeasonDiff(currentSeasonData.season, seed.season);
                     plotData.duration = (diff === 2 && seed.season !== 4) ? (seed.growTime * 2) : seed.growTime;
-                    
+                    plotData.finishAt = now + plotData.duration;
+                    plotData.appliedFungusMultiplier = 1;
+                    syncAllPlotsGrowth(now);
+
                     if (state.selectedSeed === 'pogfruit') unlockAchievement('plant_secret');
                 }
             } 
             else {
-                const effDuration = getEffectiveDuration(plotData, index);
-                const elapsed = now - plotData.plantedAt;
-                
-                if (elapsed >= effDuration) {
+                if (isPlotMature(plotData, now)) {
                     const finalReward = calculateHarvestReward(plotData, index, now, currentSeasonData);
                     state.coins += finalReward;
                     state.harvests += 1;
                     onHarvest(plotData.crop, currentSeasonData.season, false, finalReward);
-                    plotData.crop = null;
+                    clearPlot(plotData);
                 }
             }
             updateGame();
@@ -896,45 +991,50 @@
 
         window.harvestAll = function() {
             const now = getSimulatedTime();
+            syncAllPlotsGrowth(now);
             const currentSeasonData = getCurrentSeasonData();
-            let harvestedAnything = false;
+            const visibleCount = state.gridSize * state.gridSize;
+            const visiblePlots = state.plots.slice(0, visibleCount);
             
-            const activePlotsCount = state.plots.slice(0, state.gridSize * state.gridSize).filter(p => p && p.crop).length;
-            const isFullGridHarvest = activePlotsCount === (state.gridSize * state.gridSize);
-            
-            const allActiveAreMature = state.plots.slice(0, state.gridSize * state.gridSize).every((p, i) => {
-                if (!p || !p.crop) return true; 
-                return (now - p.plantedAt) >= getEffectiveDuration(p, i);
-            });
+            const activePlotsCount = visiblePlots.filter(p => p && p.crop).length;
+            const isFullGridHarvest = activePlotsCount === visibleCount;
 
+            const matureIndices = [];
+            for (let i = 0; i < visibleCount; i++) {
+                const p = state.plots[i];
+                if (p && p.crop && isPlotMature(p, now)) {
+                    matureIndices.push(i);
+                }
+            }
+
+            if (matureIndices.length === 0) return;
+
+            const allActiveAreMature = matureIndices.length === activePlotsCount;
             const countsForFullGrid = isFullGridHarvest && allActiveAreMature;
             let allStrawberries = false;
             let allWheat = false;
             
             if (countsForFullGrid && state.gridSize === 5) {
-                allStrawberries = state.plots.slice(0, 25).every(p => p && p.crop === 'strawberry');
-                allWheat = state.plots.slice(0, 25).every(p => p && p.crop === 'wheat');
+                allStrawberries = visiblePlots.every(p => p && p.crop === 'strawberry');
+                allWheat = visiblePlots.every(p => p && p.crop === 'wheat');
             }
 
-            const harvestedTypesThisClick = new Set();
-
-            state.plots.forEach((plotData, i) => {
-                if (!plotData.crop) return;
-                const effDuration = getEffectiveDuration(plotData, i);
-                const elapsed = now - plotData.plantedAt;
-                
-                if (elapsed >= effDuration) {
-                    const finalReward = calculateHarvestReward(plotData, i, now, currentSeasonData);
-                    state.coins += finalReward;
-                    state.harvests += 1;
-                    
-                    onHarvest(plotData.crop, currentSeasonData.season, countsForFullGrid, finalReward);
-                    harvestedTypesThisClick.add(plotData.crop);
-                    
-                    plotData.crop = null;
-                    harvestedAnything = true;
-                }
+            // Compute all harvest rewards BEFORE clearing any plots so plants retain
+            // boosts from adjacent palms and fungi harvested at the same time.
+            const harvestResults = matureIndices.map(i => {
+                const plotData = state.plots[i];
+                const finalReward = calculateHarvestReward(plotData, i, now, currentSeasonData);
+                return { index: i, cropKey: plotData.crop, finalReward };
             });
+
+            const harvestedTypesThisClick = new Set();
+            for (const { index, cropKey, finalReward } of harvestResults) {
+                state.coins += finalReward;
+                state.harvests += 1;
+                onHarvest(cropKey, currentSeasonData.season, countsForFullGrid, finalReward);
+                harvestedTypesThisClick.add(cropKey);
+                clearPlot(state.plots[index]);
+            }
 
             if (countsForFullGrid && state.gridSize === 5) {
                 if (allStrawberries) unlockAchievement('fill_5x5_strawberry');
@@ -942,14 +1042,13 @@
                 if (harvestedTypesThisClick.size === 25) unlockAchievement('harvest_all_types');
             }
 
-            if (harvestedAnything) {
-                updateGame();
-                saveGame();
-            }
+            updateGame();
+            saveGame();
         };
 
         function updateGame() {
             const now = getSimulatedTime();
+            syncAllPlotsGrowth(now);
             const seasonData = getCurrentSeasonData();
             
             if (lastSeasonRendered !== seasonData.season) {
@@ -977,11 +1076,10 @@
                     progressBar.style.height = '0%';
                     content.textContent = '';
                 } else {
-                    const effDuration = getEffectiveDuration(plotData, i);
-                    const elapsed = now - plotData.plantedAt;
-                    
-                    if (elapsed < effDuration) {
-                        const progress = Math.min(1, elapsed / effDuration);
+                    if (!isPlotMature(plotData, now)) {
+                        const totalDuration = Math.max(0.001, plotData.finishAt - plotData.plantedAt);
+                        const elapsed = Math.max(0, now - plotData.plantedAt);
+                        const progress = Math.min(1, elapsed / totalDuration);
                         progressBar.style.height = `${progress * 100}%`;
                         content.textContent = '🌱';
                         progressBar.style.backgroundColor = 'rgba(56, 142, 60, 0.3)'; 
@@ -1003,9 +1101,7 @@
                 const plotData = state.plots[currentHoveredPlot];
                 if (plotData && plotData.crop) {
                     const cropInfo = crops[plotData.crop];
-                    const effDuration = getEffectiveDuration(plotData, currentHoveredPlot);
-                    const elapsed = now - plotData.plantedAt;
-                    const remaining = Math.max(0, effDuration - elapsed);
+                    const remaining = Math.max(0, plotData.finishAt - now);
 
                     let buffStr = "";
                     let palmBonus = 0;
@@ -1014,18 +1110,22 @@
                     const adj = getAdjacentPlots(currentHoveredPlot, state.gridSize);
                     for (let i of adj) {
                         const adjPlot = state.plots[i];
-                        if (adjPlot && adjPlot.crop === 'palm') {
-                            if ((now - adjPlot.plantedAt) >= adjPlot.duration) palmBonus += 0.5;
+                        if (adjPlot && adjPlot.crop === 'palm' && isPlotMature(adjPlot, now)) {
+                            palmBonus += 0.5;
                         }
-                        if (adjPlot && adjPlot.crop === 'fungus') {
-                            if ((now - adjPlot.plantedAt) >= adjPlot.duration) fungusMultiplier += 0.5;
+                        if (adjPlot && adjPlot.crop === 'fungus' && isPlotMature(adjPlot, now)) {
+                            fungusMultiplier += 0.5;
                         }
                     }
 
-                    if (palmBonus > 0 || fungusMultiplier > 1) {
+                    const effectiveSpeedDisplay = remaining > 0
+                        ? Math.max(fungusMultiplier, plotData.appliedFungusMultiplier || 1)
+                        : fungusMultiplier;
+
+                    if (palmBonus > 0 || effectiveSpeedDisplay > 1) {
                         let buffs = [];
-                        if (fungusMultiplier > 1) buffs.push(`+${(fungusMultiplier - 1) * 100}% Speed`);
-                        if (palmBonus > 0) buffs.push(`+${palmBonus * 100}% Yield`);
+                        if (effectiveSpeedDisplay > 1) buffs.push(`+${Math.round((effectiveSpeedDisplay - 1) * 100)}% Speed`);
+                        if (palmBonus > 0) buffs.push(`+${Math.round(palmBonus * 100)}% Yield`);
                         buffStr = `<br>✨ Active Buffs: <span style="color:#81c784">${buffs.join(', ')}</span>`;
                     }
                     
@@ -1034,14 +1134,20 @@
                     } else {
                         let rewardText = `✨ Ready to harvest!`;
                         if (plotData.crop === 'saguaro') {
-                            const matureTime = (now - plotData.plantedAt) - effDuration;
+                            const matureTime = Math.max(0, now - plotData.finishAt);
                             rewardText = `✨ Ready! Bonus: +${Math.floor(matureTime / 10)}c`;
                         } else if (plotData.crop === 'palm') {
                             rewardText = `✨ Enhancing adjacent plants!`;
                         } else if (plotData.crop === 'fungus') {
                             rewardText = `✨ Speeding up adjacent plants!`;
                         }
-                        tooltipEl.innerHTML = `<strong>${cropInfo.emoji} ${cropInfo.name}</strong>${buffStr}<br>${rewardText}`;
+                        let seasonStatus = '';
+                        if (cropInfo.season !== 4) {
+                            const diff = getSeasonDiff(seasonData.season, cropInfo.season);
+                            if (diff === 0) seasonStatus = `<br><span style="color:#66bb6a">✨ Perfect Season (2x Yield)</span>`;
+                            else if (diff === 2) seasonStatus = `<br><span style="color:#ef5350">⚠️ Opposite Season (0.5x Yield)</span>`;
+                        }
+                        tooltipEl.innerHTML = `<strong>${cropInfo.emoji} ${cropInfo.name}</strong>${buffStr}<br>${rewardText}${seasonStatus}`;
                     }
                 }
             }
@@ -1057,6 +1163,7 @@
 
         // Load saved progress before initial render
         loadGame();
+        syncAllPlotsGrowth(getSimulatedTime());
         renderGrid();
         renderSeedSelector();
         updateGame();
